@@ -1,6 +1,12 @@
 from pathlib import Path
 
-from acc_project.simulation import SimulationConfig, plot_history, run_simulation, summarize, write_csv
+from acc_project.simulation import (
+    SimulationConfig,
+    plot_history,
+    run_simulation,
+    summarize,
+    write_csv,
+)
 
 
 def main() -> None:

@@ -13,7 +13,10 @@ class PID:
 
     def update(self, error: float, dt: float) -> float:
         self._integral += error * dt
-        self._integral = max(self.integral_min, min(self.integral_max, self._integral))
+        # Clamp the integral term to reduce windup when the error persists.
+        self._integral = max(
+            self.integral_min, min(self.integral_max, self._integral)
+        )
         derivative = (error - self._previous_error) / dt if dt > 0.0 else 0.0
         self._previous_error = error
         return self.kp * error + self.ki * self._integral + self.kd * derivative
@@ -37,19 +40,24 @@ class ACCController:
         lead_speed: float,
         dt: float,
     ) -> tuple[float, dict]:
+        # Speed loop: track the desired cruise speed when the road ahead is free.
         speed_error = self.cruise_speed - ego_speed
         desired_gap = self.desired_gap(ego_speed)
+        # Gap loop: positive gap_error means the actual distance is larger than required.
         gap_error = gap - desired_gap
         relative_speed = lead_speed - ego_speed
 
         cruise_accel = self.speed_pid.update(speed_error, dt)
+        # Relative speed is blended into the spacing loop to make the response less myopic.
         gap_accel = self.gap_pid.update(gap_error + 0.6 * relative_speed, dt)
 
         if gap < desired_gap + 5.0:
+            # Near the lead car, prioritize spacing so safety dominates comfort/speed tracking.
             commanded_accel = min(cruise_accel, gap_accel)
             mode = "gap-control"
         else:
             commanded_accel = cruise_accel
+            # Far from the lead car, behave like a standard cruise controller.
             mode = "speed-control"
 
         telemetry = {
