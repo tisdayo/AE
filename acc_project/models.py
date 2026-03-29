@@ -30,11 +30,19 @@ class EgoVehicleModel:
     dt: float
     max_accel: float = 2.5
     max_decel: float = -4.0
+    # This is a simple linear drag surrogate for learning purposes.
     drag_coeff: float = 0.03
 
     def step(self, state: VehicleState, commanded_accel: float) -> VehicleState:
-        accel = max(self.max_decel, min(self.max_accel, commanded_accel))
-        net_accel = accel - self.drag_coeff * state.speed
+        # Actuator/vehicle limits: the controller may ask for more than the car can produce.
+        accel = max(
+            self.max_decel, min(self.max_accel, commanded_accel)
+        )
+        # A more detailed longitudinal model often includes rolling resistance and v^2 aero drag.
+        # Here we keep a linear term so the first project stays easy to read and tune.
+        net_accel = (
+            accel - self.drag_coeff * state.speed
+        )
         next_speed = max(0.0, state.speed + net_accel * self.dt)
         next_position = state.position + next_speed * self.dt
         return VehicleState(
